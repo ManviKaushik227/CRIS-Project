@@ -1,0 +1,187 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Overview</h1>
+      <p class="sub">
+        Figures are counted live from the register.
+        @if (updated(); as when) {
+          Last refreshed at {{ when.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }}.
+        }
+      </p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-ghost" (click)="load()" [disabled]="loading()">
+        <app-icon name="refresh" [size]="16" /> Refresh
+      </button>
+    </div>
+  </header>
+
+  <section class="plates" aria-label="Key figures">
+    <a class="plate" routerLink="/land-assets">
+      <span class="plate-num">{{ assetStat() ? fmtNumber(assetStat()!.count) : '-' }}</span>
+      <span class="plate-label">Land assets</span>
+      <span class="plate-sub">
+        @if (assetStat(); as s) {
+          {{ hectares(s.ha) }} hectares recorded
+          @if (s.unknown) { ({{ s.unknown }} without a known unit) }
+        } @else { Not available }
+      </span>
+    </a>
+
+    <a class="plate alert" routerLink="/encroachments">
+      <span class="plate-num">{{ encroachmentStat() ? fmtNumber(encroachmentStat()!.open) : '-' }}</span>
+      <span class="plate-label">Open encroachment cases</span>
+      <span class="plate-sub">
+        @if (encroachmentStat(); as s) { out of {{ s.total }} cases } @else { Not available }
+      </span>
+    </a>
+
+    <a class="plate" routerLink="/vacant-lands">
+      <span class="plate-num">{{ vacantStat() ? hectares(vacantStat()!.ha) : '-' }}</span>
+      <span class="plate-label">Hectares of vacant land</span>
+      <span class="plate-sub">
+        @if (vacantStat(); as s) { across {{ s.parcels }} {{ s.parcels === 1 ? 'parcel' : 'parcels' }} } @else { Not available }
+      </span>
+    </a>
+
+    <a class="plate" routerLink="/land-acquisitions">
+      <span class="plate-num">{{ acquisitionStat() ? fmtNumber(acquisitionStat()!.inProgress) : '-' }}</span>
+      <span class="plate-label">Acquisitions awaiting possession</span>
+      <span class="plate-sub">
+        @if (acquisitionStat(); as s) { {{ fmtInrShort(s.approved) }} approved in total } @else { Not available }
+      </span>
+    </a>
+
+    <a class="plate" routerLink="/documents">
+      <span class="plate-num">{{ documentStat() ? fmtNumber(documentStat()!.count) : '-' }}</span>
+      <span class="plate-label">Documents on file</span>
+      <span class="plate-sub">
+        @if (documentStat(); as s) { {{ size(s.bytes) }} stored } @else { Not available }
+      </span>
+    </a>
+  </section>
+
+  <div class="grid">
+    <section class="panel-card" aria-labelledby="h-division">
+      <h2 id="h-division">Land assets by division</h2>
+      @if (data().assets === null && !loading()) {
+        <p class="none">These figures could not be loaded. Check your access and the server connection.</p>
+      } @else if (!byDivision().length && !loading()) {
+        <p class="none">No land assets have been added yet.</p>
+      } @else {
+        <ul class="bars">
+          @for (b of byDivision(); track b.label) {
+            <li>
+              <span class="bar-label">{{ b.label }}</span>
+              <span class="bar-track"><span class="bar-fill" [style.width.%]="b.width"></span></span>
+              <span class="bar-value">{{ b.value }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel-card" aria-labelledby="h-status">
+      <h2 id="h-status">Encroachment cases by status</h2>
+      @if (data().encroachments === null && !loading()) {
+        <p class="none">These figures could not be loaded. Check your access and the server connection.</p>
+      } @else if (!caseStatus().length && !loading()) {
+        <p class="none">No encroachment cases have been recorded.</p>
+      } @else {
+        <div class="stack" role="img" [attr.aria-label]="'Cases split across ' + caseStatus().length + ' statuses'">
+          @for (s of caseStatus(); track s.label) {
+            <span class="seg" [class]="'seg ' + s.tone" [style.width.%]="s.width"></span>
+          }
+        </div>
+        <ul class="legend">
+          @for (s of caseStatus(); track s.label) {
+            <li>
+              <span class="chip" [class]="'chip ' + s.tone">{{ s.label }}</span>
+              <span class="legend-count">{{ s.count }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel-card wide" aria-labelledby="h-cost">
+      <h2 id="h-cost">Acquisition cost by project</h2>
+      @if (data().acquisitions === null && !loading()) {
+        <p class="none">These figures could not be loaded. Check your access and the server connection.</p>
+      } @else if (!costs().length && !loading()) {
+        <p class="none">No acquisition case has a cost entered yet.</p>
+      } @else {
+        <div class="key" aria-hidden="true">
+          <span><i class="sw est"></i> Estimated</span>
+          <span><i class="sw app"></i> Approved</span>
+        </div>
+        <ul class="pairs">
+          @for (c of costs(); track c.label) {
+            <li>
+              <span class="bar-label">{{ c.label }}</span>
+              <span class="pair-bars">
+                <span class="pair">
+                  <span class="bar-track"><span class="bar-fill est" [style.width.%]="c.estimatedWidth"></span></span>
+                  <span class="bar-value">{{ fmtInrShort(c.estimated) }}</span>
+                </span>
+                <span class="pair">
+                  <span class="bar-track"><span class="bar-fill app" [style.width.%]="c.approvedWidth"></span></span>
+                  <span class="bar-value">{{ fmtInrShort(c.approved) }}</span>
+                </span>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel-card" aria-labelledby="h-cases">
+      <div class="card-head">
+        <h2 id="h-cases">Latest encroachment cases</h2>
+        <a routerLink="/encroachments">View all</a>
+      </div>
+      @if (!latestCases().length) {
+        <p class="none">{{ loading() ? 'Loading' : 'No cases to show.' }}</p>
+      } @else {
+        <ul class="feed">
+          @for (c of latestCases(); track c.id) {
+            <li>
+              <div>
+                <strong>{{ c.caseNumber }}</strong>
+                <span class="muted">{{ c.encroacherName || 'Name not recorded' }}</span>
+              </div>
+              <div class="feed-side">
+                <span class="chip" [class]="'chip ' + toneFor(c.status)">{{ labelize(c.status) }}</span>
+                <span class="muted">{{ fmtDate(c.detectionDate) }}</span>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel-card" aria-labelledby="h-docs">
+      <div class="card-head">
+        <h2 id="h-docs">Latest documents</h2>
+        <a routerLink="/documents">View all</a>
+      </div>
+      @if (!latestDocuments().length) {
+        <p class="none">{{ loading() ? 'Loading' : 'No documents to show.' }}</p>
+      } @else {
+        <ul class="feed">
+          @for (d of latestDocuments(); track d.id) {
+            <li>
+              <div>
+                <strong>{{ d.documentName || d.originalFileName }}</strong>
+                <span class="muted">{{ labelize(d.documentType) }}</span>
+              </div>
+              <div class="feed-side">
+                <span class="muted">{{ fmtDate(d.uploadedAt) }}</span>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+</div>

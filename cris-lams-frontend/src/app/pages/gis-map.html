@@ -1,0 +1,301 @@
+<div class="page gis">
+  <header class="page-head">
+    <div>
+      <h1>Map and boundaries</h1>
+      <p class="sub">See every mapped land parcel, check its area against the register, and spot overlaps.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-ghost" (click)="reload()" [disabled]="loading()">
+        <app-icon name="refresh" [size]="16" /> Refresh
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="exportFile()" [disabled]="!gisReady()">
+        <app-icon name="download" [size]="16" /> Export GeoJSON
+      </button>
+      @if (canWrite()) {
+        <button type="button" class="btn btn-primary" (click)="startDraw()" [disabled]="!gisReady() || drawing()">
+          <app-icon name="pen" [size]="16" /> Draw boundary
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (!gisReady()) {
+    <div class="banner" role="alert">
+      The map is not available yet. {{ gisProblem() }}
+      Install PostGIS on the database, run <code>CREATE EXTENSION postgis;</code>, restart the backend, then refresh.
+    </div>
+  }
+
+  @if (summary(); as s) {
+    <section class="stats" aria-label="Map summary">
+      <div class="stat">
+        <strong>{{ fmtNumber(s.mappedLandAssets) }}</strong>
+        <span>of {{ fmtNumber(s.totalLandAssets) }} assets mapped</span>
+      </div>
+      <div class="stat">
+        <strong>{{ fmtNumber(s.unmappedLandAssets) }}</strong>
+        <span>assets without a boundary</span>
+      </div>
+      <div class="stat">
+        <strong>{{ fmtNumber(s.mappedAreaHectares) }}</strong>
+        <span>hectares mapped</span>
+      </div>
+      <div class="stat" [class.warn]="s.overlappingPairs > 0">
+        <strong>{{ fmtNumber(s.overlappingPairs) }}</strong>
+        <span>overlapping {{ s.overlappingPairs === 1 ? 'pair' : 'pairs' }}</span>
+      </div>
+    </section>
+  }
+
+  <div class="workspace">
+    <section class="map-card" aria-label="Map">
+      <div class="map-tools">
+        <div class="seg" role="group" aria-label="Base map">
+          <button type="button" [class.on]="baseMap() === 'street'" (click)="setTiles('street')">Street</button>
+          <button type="button" [class.on]="baseMap() === 'satellite'" (click)="setTiles('satellite')">Satellite</button>
+        </div>
+        <label class="tick"><input type="checkbox" [checked]="showParcels()" (change)="toggle('parcels')" /><i class="sw parcel"></i> Land parcels</label>
+        <label class="tick"><input type="checkbox" [checked]="showVacant()" (change)="toggle('vacant')" /><i class="sw vacant"></i> Vacant land</label>
+        <label class="tick"><input type="checkbox" [checked]="showEncroach()" (change)="toggle('encroach')" /><i class="sw encroach"></i> Encroachments</label>
+        <label class="tick"><input type="checkbox" [checked]="showOverlaps()" (change)="toggle('overlaps')" /><i class="sw overlap"></i> Highlight overlaps</label>
+      </div>
+
+      <div class="map-frame">
+        <div #mapEl class="map" role="application" aria-label="Interactive map of land boundaries"></div>
+        @if (loading()) {
+          <div class="map-busy">Loading map data...</div>
+        }
+
+        @if (drawing()) {
+          <div class="draw-box" role="dialog" aria-label="Draw a boundary">
+            <h2>Draw a boundary</h2>
+            <p class="muted small">Click on the map to place each corner of the land, in order. {{ points().length }} point(s) placed.</p>
+
+            <div class="field">
+              <label for="d-asset">Land asset<span class="req">*</span></label>
+              <select id="d-asset" class="select" [(ngModel)]="draftAssetId">
+                <option [ngValue]="null">Choose an asset</option>
+                @for (a of assetChoices(); track a.landAssetId) {
+                  <option [ngValue]="a.landAssetId">{{ a.assetCode }} - {{ a.hasBoundary ? 'adds a new version' : 'no boundary yet' }}</option>
+                }
+              </select>
+            </div>
+            <div class="two">
+              <div class="field">
+                <label for="d-date">Survey date</label>
+                <input id="d-date" type="date" class="input" [(ngModel)]="draftSurveyDate" />
+              </div>
+              <div class="field">
+                <label for="d-src">Source</label>
+                <select id="d-src" class="select" [(ngModel)]="draftSource">
+                  <option value="MAP_DRAWN">Drawn on map</option>
+                  <option value="SURVEY">Survey</option>
+                  <option value="GPS">GPS</option>
+                  <option value="SATELLITE">Satellite image</option>
+                  <option value="DOCUMENT">Document</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="d-rem">Remarks</label>
+              <input id="d-rem" class="input" maxlength="1000" [(ngModel)]="draftRemarks" />
+            </div>
+            <label class="tick block"><input type="checkbox" [(ngModel)]="draftReject" /> Refuse to save if it overlaps another parcel</label>
+
+            @if (drawError()) {
+              <p class="banner" role="alert">{{ drawError() }}</p>
+            }
+
+            <div class="draw-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="undoPoint()" [disabled]="!points().length">
+                <app-icon name="undo" [size]="15" /> Undo
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="clearPoints()" [disabled]="!points().length">Clear</button>
+              <span class="grow"></span>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="cancelDraw()">Cancel</button>
+              <button type="button" class="btn btn-primary btn-sm" (click)="saveDraw()" [disabled]="saving()">
+                <app-icon name="check" [size]="15" /> {{ saving() ? 'Saving...' : 'Save boundary' }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <aside class="side-card" aria-label="Boundary details and lists">
+      @if (selected(); as s) {
+        <div class="detail">
+          <div class="detail-head">
+            <div>
+              <h2>{{ s.assetCode || 'Asset ' + s.landAssetId }}</h2>
+              <p class="muted small">
+                Version {{ s.versionNo }}
+                <span class="chip" [class.ok]="s.current" [class.plain]="!s.current">{{ s.current ? 'Current' : 'Older version' }}</span>
+              </p>
+            </div>
+            <button type="button" class="btn-icon" (click)="closeDetails()" aria-label="Close details">
+              <app-icon name="x" [size]="16" />
+            </button>
+          </div>
+
+          <dl class="facts">
+            <div><dt>Mapped area</dt><dd>{{ fmtNumber(s.areaHectares) }} ha <small>({{ fmtNumber(s.areaAcres) }} acres, {{ fmtNumber(s.areaSqm) }} sq m)</small></dd></div>
+            <div><dt>Perimeter</dt><dd>{{ fmtNumber(s.perimeterM) }} m</dd></div>
+            <div>
+              <dt>Recorded area</dt>
+              <dd>
+                {{ s.recordedArea != null ? fmtNumber(s.recordedArea) + ' ' + (s.recordedAreaUnit || '') : '-' }}
+                @if (s.areaDifferencePercent != null) {
+                  <span class="chip" [class]="'chip ' + diffTone(s.areaDifferencePercent)" title="Mapped area compared with the area in the register">{{ percentText(s.areaDifferencePercent) }}</span>
+                }
+              </dd>
+            </div>
+            <div><dt>Survey date</dt><dd>{{ fmtDate(s.surveyDate) }}</dd></div>
+            <div><dt>Source</dt><dd>{{ s.source || '-' }}</dd></div>
+            <div><dt>Added by</dt><dd>{{ s.createdBy || '-' }}, {{ fmtDateTime(s.createdAt) }}</dd></div>
+            @if (s.remarks) {
+              <div><dt>Remarks</dt><dd>{{ s.remarks }}</dd></div>
+            }
+          </dl>
+
+          @if (selectedOverlaps().length) {
+            <h3>Overlaps with</h3>
+            <ul class="plain-list">
+              @for (o of selectedOverlaps(); track o.boundaryId) {
+                <li>
+                  <button type="button" class="link-btn" (click)="select(o.boundaryId, true)">{{ o.assetCode }}</button>
+                  <span class="muted">{{ fmtNumber(o.overlapSqm) }} sq m</span>
+                </li>
+              }
+            </ul>
+          }
+
+          <h3>Versions</h3>
+          @if (!versions().length) {
+            <p class="muted small">Loading versions...</p>
+          }
+          <ul class="plain-list versions">
+            @for (v of versions(); track v.boundaryId) {
+              <li [class.here]="v.boundaryId === s.boundaryId">
+                <button type="button" class="link-btn" (click)="select(v.boundaryId)">Version {{ v.versionNo }}</button>
+                <span class="muted small">{{ fmtNumber(v.areaHectares) }} ha</span>
+                @if (v.current) { <span class="chip ok">Current</span> }
+                <span class="grow"></span>
+                @if (canWrite()) {
+                  @if (!v.current) {
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="makeCurrent(v)">Make current</button>
+                  }
+                  <button type="button" class="btn-icon danger" (click)="deleteVersion(v)" [attr.aria-label]="'Delete version ' + v.versionNo">
+                    <app-icon name="trash" [size]="16" />
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+
+          @if (canWrite()) {
+            <button type="button" class="btn btn-primary btn-sm full" (click)="startDraw(s.landAssetId)">
+              <app-icon name="pen" [size]="15" /> Draw a new version
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" [class.on]="tab() === 'parcels'" [attr.aria-selected]="tab() === 'parcels'" (click)="tab.set('parcels')">Parcels ({{ parcels().length }})</button>
+          <button type="button" role="tab" [class.on]="tab() === 'overlaps'" [attr.aria-selected]="tab() === 'overlaps'" (click)="tab.set('overlaps')">Overlaps ({{ overlaps().length }})</button>
+          <button type="button" role="tab" [class.on]="tab() === 'unmapped'" [attr.aria-selected]="tab() === 'unmapped'" (click)="tab.set('unmapped')">Unmapped ({{ unmapped().length }})</button>
+          @if (canWrite()) {
+            <button type="button" role="tab" [class.on]="tab() === 'import'" [attr.aria-selected]="tab() === 'import'" (click)="tab.set('import')">Import</button>
+          }
+        </div>
+
+        <div class="tab-body">
+          @switch (tab()) {
+            @case ('parcels') {
+              <div class="search">
+                <app-icon name="search" [size]="16" />
+                <input class="input" type="search" placeholder="Search asset code or station" aria-label="Search parcels" [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
+              </div>
+              @if (!filteredParcels().length) {
+                <p class="empty">
+                  @if (parcels().length) { No parcel matches this search. } @else { No boundaries yet. Draw one on the map, or import a GeoJSON file. }
+                </p>
+              }
+              <ul class="rows">
+                @for (p of filteredParcels(); track p.boundaryId) {
+                  <li>
+                    <button type="button" (click)="select(p.boundaryId, true)">
+                      <strong>{{ p.assetCode || 'Asset ' + p.landAssetId }}</strong>
+                      <span class="muted small">{{ p.station || '-' }}{{ p.areaHectares != null ? ' - ' + fmtNumber(p.areaHectares) + ' ha' : '' }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+            @case ('overlaps') {
+              @if (!overlaps().length) {
+                <p class="empty">No parcels overlap each other.</p>
+              }
+              <ul class="rows">
+                @for (o of overlaps(); track o.firstBoundaryId + '-' + o.secondBoundaryId) {
+                  <li>
+                    <button type="button" (click)="zoomPair(o)">
+                      <strong>{{ o.firstAssetCode }} and {{ o.secondAssetCode }}</strong>
+                      <span class="muted small">{{ fmtNumber(o.overlapSqm) }} sq m ({{ fmtNumber(o.overlapHectares) }} ha)</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+            @case ('unmapped') {
+              @if (!unmapped().length) {
+                <p class="empty">Every land asset has a boundary.</p>
+              }
+              <ul class="rows">
+                @for (u of unmapped(); track u.landAssetId) {
+                  <li class="split">
+                    <span>
+                      <strong>{{ u.assetCode }}</strong>
+                      <span class="muted small">{{ u.station || '-' }}</span>
+                    </span>
+                    @if (canWrite()) {
+                      <button type="button" class="btn btn-ghost btn-sm" (click)="startDraw(u.landAssetId)" [disabled]="drawing()">Draw</button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+            @case ('import') {
+              <p class="muted small">
+                Upload a GeoJSON file. Each feature needs <code>assetCode</code> or <code>landAssetId</code> in its properties. Up to 2,000 features.
+                Each one becomes the asset's new current boundary.
+              </p>
+              <label class="tick block"><input type="checkbox" [(ngModel)]="importReject" /> Skip features that overlap another parcel</label>
+              <label class="btn btn-primary file-btn" [class.disabled]="importing()">
+                <app-icon name="upload" [size]="16" /> {{ importing() ? 'Importing...' : 'Choose GeoJSON file' }}
+                <input type="file" accept=".geojson,.json,application/geo+json,application/json" (change)="onFile($event)" [disabled]="importing()" hidden />
+              </label>
+
+              @if (importResult(); as r) {
+                <p class="import-sum"><strong>{{ r.imported }}</strong> added, <strong>{{ r.failed }}</strong> failed, {{ r.total }} in file.</p>
+                <ul class="rows">
+                  @for (i of r.items; track i.index) {
+                    <li class="result" [class.bad]="i.status === 'FAILED'">
+                      <strong>#{{ i.index }} {{ i.assetCode || '' }}</strong>
+                      <span class="small">
+                        @if (i.status === 'FAILED') { {{ i.message }} } @else { Version {{ i.versionNo }}{{ i.overlapCount ? ', overlaps ' + i.overlapCount : '' }} }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          }
+        </div>
+      }
+      @if (detailBusy()) {
+        <div class="side-busy">Loading...</div>
+      }
+    </aside>
+  </div>
+</div>

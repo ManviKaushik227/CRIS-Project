@@ -1,0 +1,72 @@
+:host {
+  display: block;
+}
+
+.type-input {
+  width: 170px;
+}
+
+.doc-name {
+  display: block;
+  font-weight: 600;
+}
+.file-name {
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-line {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.drawer-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.skeletons {
+  padding: 8px 0;
+}
+.skeleton-row {
+  display: flex;
+  gap: 5%;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 22px 16px;
+  text-align: center;
+  border: 2px dashed #9fb0a9;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.drop.over {
+  border-color: var(--steel);
+  background: var(--info-bg);
+}
+.drop strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pick {
+  margin-top: 10px;
+  cursor: pointer;
+}
+.pick:focus-within {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}

@@ -1,0 +1,370 @@
+@let c = cfg();
+
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>{{ c.title }}</h1>
+      <p class="sub">{{ c.blurb }}</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-ghost" (click)="exportCsv()" [disabled]="!filtered().length">
+        <app-icon name="download" [size]="16" /> Export CSV
+      </button>
+      @if (auth.canWrite()) {
+        <button type="button" class="btn btn-primary" (click)="openCreate()">
+          <app-icon name="plus" [size]="16" /> Add {{ c.singular }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <app-icon name="search" [size]="16" />
+      <input
+        class="input"
+        type="search"
+        [value]="query()"
+        (input)="onQuery($any($event.target).value)"
+        [attr.aria-label]="'Search ' + c.title.toLowerCase()"
+        [placeholder]="'Search ' + c.title.toLowerCase()"
+      />
+    </div>
+
+    @if (statuses().length) {
+      <select class="select" aria-label="Filter by status" (change)="onStatus($any($event.target).value)">
+        <option value="" [selected]="!statusFilter()">All statuses</option>
+        @for (s of statuses(); track s) {
+          <option [value]="s" [selected]="s === statusFilter()">{{ labelize(s) }}</option>
+        }
+      </select>
+    }
+
+    @if (c.key === 'wayleaves') {
+      <select class="select" aria-label="Filter by expiry" (change)="onExpiring($any($event.target).value)">
+        <option value="" [selected]="!expiringDays()">All wayleaves</option>
+        <option value="30" [selected]="expiringDays() === '30'">Active, expiring in 30 days</option>
+        <option value="60" [selected]="expiringDays() === '60'">Active, expiring in 60 days</option>
+        <option value="90" [selected]="expiringDays() === '90'">Active, expiring in 90 days</option>
+      </select>
+    }
+
+    <button type="button" class="btn-icon" (click)="reload()" aria-label="Reload the list" title="Reload the list">
+      <app-icon name="refresh" [size]="17" />
+    </button>
+
+    @if (!loading() && rows().length) {
+      <span class="count" aria-live="polite">{{ filtered().length }} of {{ rows().length }} shown</span>
+    }
+  </div>
+
+  <div class="table-wrap">
+    @if (loadError()) {
+      <div class="empty">
+        <h2>The list did not load</h2>
+        <p>{{ loadError() }}</p>
+        <button type="button" class="btn btn-primary" (click)="reload()">Try again</button>
+      </div>
+    } @else if (loading()) {
+      <div class="skeletons" aria-busy="true" aria-label="Loading the list">
+        @for (i of skeletonRows; track i) {
+          <div class="skeleton-row">
+            <span class="skel" style="width: 18%"></span>
+            <span class="skel" style="width: 26%"></span>
+            <span class="skel" style="width: 14%"></span>
+            <span class="skel" style="width: 12%"></span>
+          </div>
+        }
+      </div>
+    } @else if (!rows().length) {
+      <div class="empty">
+        <h2>No {{ c.title.toLowerCase() }} yet</h2>
+        <p>
+          @if (auth.canWrite()) { Add the first {{ c.singular }} to start the list. }
+          @else { Records will show up here once an officer adds them. }
+        </p>
+        @if (auth.canWrite()) {
+          <button type="button" class="btn btn-primary" (click)="openCreate()">Add {{ c.singular }}</button>
+        }
+      </div>
+    } @else if (!filtered().length) {
+      <div class="empty">
+        <h2>Nothing matches</h2>
+        <p>No {{ c.title.toLowerCase() }} match the search or the status you chose.</p>
+        <button type="button" class="btn btn-ghost" (click)="clearFilters()">Clear search and filter</button>
+      </div>
+    } @else {
+      <table class="data">
+        <caption class="visually-hidden">{{ c.title }}</caption>
+        <thead>
+          <tr>
+            @for (f of columns(); track f.key) {
+              <th scope="col" [attr.aria-sort]="sortState(f.key)">
+                <button type="button" class="th-inner" (click)="toggleSort(f.key)">
+                  {{ f.label }}
+                  <app-icon name="sort" [size]="14" />
+                </button>
+              </th>
+            }
+            <th scope="col"><span class="th-inner"><span class="visually-hidden">Actions</span></span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visible(); track row.id) {
+            <tr [class]="'clickable tone-' + rowTone(row)" (click)="openView(row)">
+              @for (f of columns(); track f.key; let first = $first) {
+                <td>
+                  @if (first) {
+                    <button type="button" class="link-btn" (click)="openView(row); $event.stopPropagation()">
+                      {{ display(row, f) }}
+                    </button>
+                  } @else if (f.key === c.statusKey) {
+                    @if (row[f.key]) {
+                      <span class="chip" [class]="'chip ' + toneFor(row[f.key])">{{ labelize(row[f.key]) }}</span>
+                    } @else { <span class="muted">-</span> }
+                  } @else {
+                    {{ display(row, f) }}
+                  }
+                </td>
+              }
+              <td class="actions">
+                @if (auth.canWrite() && c.canUpdate) {
+                  <button
+                    type="button"
+                    class="btn-icon"
+                    (click)="openEdit(row); $event.stopPropagation()"
+                    [attr.aria-label]="'Edit ' + recordName(row)"
+                    title="Edit"
+                  >
+                    <app-icon name="edit" [size]="16" />
+                  </button>
+                }
+                @if (auth.canWrite() && c.canDelete) {
+                  <button
+                    type="button"
+                    class="btn-icon danger"
+                    (click)="toDelete.set(row); $event.stopPropagation()"
+                    [attr.aria-label]="'Delete ' + recordName(row)"
+                    title="Delete"
+                  >
+                    <app-icon name="trash" [size]="16" />
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <div class="table-foot">
+        <span>Showing {{ rangeText() }}</span>
+        @if (pageCount() > 1) {
+          <div class="pager">
+            <button type="button" class="btn-icon" (click)="go(-1)" [disabled]="currentPage() === 1" aria-label="Previous page">
+              <app-icon name="left" />
+            </button>
+            <span>Page {{ currentPage() }} of {{ pageCount() }}</span>
+            <button type="button" class="btn-icon" (click)="go(1)" [disabled]="currentPage() === pageCount()" aria-label="Next page">
+              <app-icon name="right" />
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+@if (panel(); as p) {
+  <div class="overlay" (click)="p === 'view' && closePanel()">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" (click)="$event.stopPropagation()">
+      @if (p === 'view') {
+        @let row = active()!;
+        <div class="drawer-head">
+          <div>
+            <h2 id="drawer-title">{{ recordName(row) }}</h2>
+            <p class="sub">{{ capitalise(c.singular) }}</p>
+          </div>
+          <button type="button" class="btn-icon" (click)="closePanel()" aria-label="Close"><app-icon name="x" /></button>
+        </div>
+
+        <div class="drawer-body">
+          <dl class="kv">
+            @for (f of c.fields; track f.key) {
+              <dt>{{ f.label }}</dt>
+              <dd>
+                @if (f.key === c.statusKey && row[f.key]) {
+                  <span class="chip" [class]="'chip ' + toneFor(row[f.key])">{{ labelize(row[f.key]) }}</span>
+                } @else {
+                  {{ display(row, f) }}
+                }
+              </dd>
+            }
+            @if (row.createdAt) {
+              <dt>Created</dt>
+              <dd>{{ fmtDateTime(row.createdAt) }}</dd>
+            }
+            @if (row.updatedAt) {
+              <dt>Last updated</dt>
+              <dd>{{ fmtDateTime(row.updatedAt) }}</dd>
+            }
+          </dl>
+
+          @if (related(); as rel) {
+            <h3 class="section-title">Linked records</h3>
+            @if (rel.loading) {
+              <p class="muted">Loading linked records</p>
+            } @else {
+              <ul class="linked">
+                <li>
+                  <span>Encroachment cases</span>
+                  <span>
+                    @if (rel.encroachments.length) {
+                      {{ caseList(rel.encroachments) }}
+                    } @else { None }
+                  </span>
+                </li>
+                <li>
+                  <span>Vacant land record</span>
+                  <span>
+                    @if (rel.vacant) {
+                      {{ vacantText(rel.vacant) }}
+                    } @else { None }
+                  </span>
+                </li>
+                <li>
+                  <span>Documents</span>
+                  <span>
+                    {{ rel.documents.length || 'None' }}
+                    @if (rel.documents.length) {
+                      <a routerLink="/documents" [queryParams]="{ asset: row.id }">Open</a>
+                    }
+                  </span>
+                </li>
+              </ul>
+            }
+          }
+        </div>
+
+        <div class="drawer-foot">
+          @if (auth.canWrite() && c.canDelete) {
+            <button type="button" class="btn btn-ghost" (click)="toDelete.set(row)">
+              <app-icon name="trash" [size]="16" /> Delete {{ c.singular }}
+            </button>
+          }
+          @if (auth.canWrite() && c.canUpdate) {
+            <button type="button" class="btn btn-primary" (click)="openEdit(row)">
+              <app-icon name="edit" [size]="16" /> Edit {{ c.singular }}
+            </button>
+          }
+        </div>
+      } @else {
+        <form class="drawer-form" [formGroup]="form()" (ngSubmit)="save()" novalidate>
+          <div class="drawer-head">
+            <div>
+              <h2 id="drawer-title">{{ p === 'create' ? 'Add ' + c.singular : 'Edit ' + c.singular }}</h2>
+              <p class="sub">Fields marked * are required.</p>
+            </div>
+            <button type="button" class="btn-icon" (click)="closePanel()" [disabled]="saving()" aria-label="Close">
+              <app-icon name="x" />
+            </button>
+          </div>
+
+          <div class="drawer-body">
+            @if (formError()) {
+              <p class="banner" role="alert">{{ formError() }}</p>
+            }
+            <div class="form-grid">
+              @for (f of c.fields; track f.key) {
+                <div class="field" [class.full]="f.full || f.type === 'textarea'">
+                  <label [for]="'f-' + f.key">
+                    {{ f.label }}@if (f.required) {<span class="req" aria-hidden="true">*</span>}
+                  </label>
+
+                  @switch (f.type) {
+                    @case ('textarea') {
+                      <textarea class="textarea" rows="3" [id]="'f-' + f.key" [formControlName]="f.key"></textarea>
+                    }
+                    @case ('asset') {
+                      <select
+                        class="select"
+                        [id]="'f-' + f.key"
+                        [formControlName]="f.key"
+                        [class.invalid]="invalid(f.key)"
+                        [attr.aria-required]="f.required"
+                      >
+                        <option value="">Choose a land asset</option>
+                        @for (a of assets(); track a.id) {
+                          <option [value]="a.id">{{ assetOption(a) }}</option>
+                        }
+                      </select>
+                    }
+                    @case ('number') {
+                      <input
+                        class="input"
+                        type="number"
+                        step="any"
+                        min="0"
+                        [id]="'f-' + f.key"
+                        [formControlName]="f.key"
+                        [class.invalid]="invalid(f.key)"
+                        [attr.aria-required]="f.required"
+                      />
+                    }
+                    @case ('date') {
+                      <input class="input" type="date" [id]="'f-' + f.key" [formControlName]="f.key" />
+                    }
+                    @default {
+                      <input
+                        class="input"
+                        type="text"
+                        autocomplete="off"
+                        [id]="'f-' + f.key"
+                        [formControlName]="f.key"
+                        [class.invalid]="invalid(f.key)"
+                        [attr.list]="f.suggestions ? 'dl-' + f.key : null"
+                        [attr.aria-required]="f.required"
+                      />
+                      @if (f.suggestions) {
+                        <datalist [id]="'dl-' + f.key">
+                          @for (s of f.suggestions; track s) {
+                            <option [value]="s"></option>
+                          }
+                        </datalist>
+                      }
+                    }
+                  }
+
+                  @if (invalid(f.key)) {
+                    <span class="err">{{ f.type === 'asset' ? 'Choose a land asset.' : 'Enter ' + f.label.toLowerCase() + '.' }}</span>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="drawer-foot">
+            <button type="button" class="btn btn-ghost" (click)="closePanel()" [disabled]="saving()">Cancel</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              {{ saving() ? 'Saving' : p === 'create' ? 'Add ' + c.singular : 'Save changes' }}
+            </button>
+          </div>
+        </form>
+      }
+    </aside>
+  </div>
+}
+
+@if (toDelete(); as row) {
+  <div class="overlay center" (click)="toDelete.set(null)">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="del-title" (click)="$event.stopPropagation()">
+      <h2 id="del-title">Delete {{ c.singular }}?</h2>
+      <p>{{ recordName(row) }} will be removed from the register. This cannot be undone.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" (click)="toDelete.set(null)" [disabled]="deleting()">Cancel</button>
+        <button type="button" class="btn btn-danger" (click)="doDelete()" [disabled]="deleting()">
+          {{ deleting() ? 'Deleting' : 'Delete ' + c.singular }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

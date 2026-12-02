@@ -1,0 +1,42 @@
+:host {
+  display: block;
+}
+
+.link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--loco);
+  cursor: pointer;
+  text-align: left;
+}
+.link-btn:hover {
+  color: var(--steel);
+  text-decoration: underline;
+}
+
+.drawer-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.skeletons {
+  padding: 8px 0;
+}
+.skeleton-row {
+  display: flex;
+  gap: 5%;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.linked a {
+  margin-left: 8px;
+}

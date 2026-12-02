@@ -1,0 +1,33 @@
+:host {
+  display: block;
+}
+
+.person {
+  display: block;
+  font-weight: 600;
+}
+.handle {
+  display: block;
+  font-size: 13px;
+}
+
+.drawer-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.skeleton-row {
+  display: flex;
+  gap: 5%;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+td .chip + .chip {
+  margin-left: 6px;
+}

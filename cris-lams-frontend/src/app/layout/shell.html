@@ -1,0 +1,93 @@
+<div class="shell" [class.nav-open]="navOpen()">
+  <aside class="side" id="main-nav" aria-label="Main navigation">
+    <a class="brand" routerLink="/overview" (click)="closeNav()">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="6" fill="#F2A900" />
+        <path d="M11 28L14 4M21 28L18 4" stroke="#0F2D4A" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M9.6 22h12.8M10.4 16h11.2M12 10h8" stroke="#0F2D4A" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <span class="brand-text">
+        <strong>Land Asset Management</strong>
+        <small>Centre for Railway Information Systems</small>
+      </span>
+    </a>
+
+    <nav>
+      <p class="group">Register</p>
+      <a routerLink="/overview" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="overview" /> Overview
+      </a>
+      <a routerLink="/land-assets" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="land" /> Land assets
+      </a>
+      <a routerLink="/vacant-lands" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="vacant" /> Vacant land
+      </a>
+
+      <p class="group">Cases</p>
+      <a routerLink="/encroachments" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="alert" /> Encroachments
+      </a>
+      <a routerLink="/land-acquisitions" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="flag" /> Acquisitions
+      </a>
+      <a routerLink="/wayleaves" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="link" /> Wayleaves
+      </a>
+
+      <p class="group">Map</p>
+      <a routerLink="/gis-map" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="map" /> Map and boundaries
+      </a>
+
+      <p class="group">Records</p>
+      <a routerLink="/documents" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="documents" /> Documents
+      </a>
+      <a routerLink="/lsps-reports" routerLinkActive="active" (click)="closeNav()">
+        <app-icon name="report" /> LSPS reports
+      </a>
+
+      @if (auth.isAdmin()) {
+        <p class="group">Administration</p>
+        <a routerLink="/employees" routerLinkActive="active" (click)="closeNav()">
+          <app-icon name="users" /> Employees
+        </a>
+      }
+    </nav>
+
+    <div class="me">
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <span class="me-text">
+        <strong>{{ auth.displayName() }}</strong>
+        <small>{{ auth.roleLabel() }}</small>
+      </span>
+      <button type="button" class="signout" (click)="auth.logout()" aria-label="Sign out" title="Sign out">
+        <app-icon name="logout" />
+      </button>
+    </div>
+
+    <div class="track" aria-hidden="true"></div>
+  </aside>
+
+  <button type="button" class="scrim" (click)="closeNav()" aria-label="Close menu"></button>
+
+  <div class="main">
+    <header class="topbar">
+      <button
+        type="button"
+        class="burger"
+        (click)="navOpen.set(!navOpen())"
+        aria-controls="main-nav"
+        [attr.aria-expanded]="navOpen()"
+        aria-label="Open menu"
+      >
+        <app-icon name="menu" [size]="22" />
+      </button>
+      <span class="date">{{ today }}</span>
+    </header>
+    <main>
+      <router-outlet />
+    </main>
+  </div>
+</div>

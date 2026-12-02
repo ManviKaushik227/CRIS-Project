@@ -1,0 +1,308 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Documents</h1>
+      <p class="sub">Ownership proofs, maps, notices and orders. PDF, JPG and PNG files up to 10 MB.</p>
+    </div>
+    <div class="head-actions">
+      @if (auth.canWrite()) {
+        <button type="button" class="btn btn-primary" (click)="openUpload()">
+          <app-icon name="upload" [size]="16" /> Upload document
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <app-icon name="search" [size]="16" />
+      <input
+        class="input"
+        type="search"
+        placeholder="Search documents"
+        aria-label="Search documents"
+        [value]="query()"
+        (input)="query.set($any($event.target).value)"
+      />
+    </div>
+    <input
+      class="input type-input"
+      list="type-list"
+      placeholder="Document type"
+      aria-label="Filter by document type"
+      [value]="typeFilter()"
+      (change)="setType($any($event.target).value)"
+    />
+    <datalist id="type-list">
+      @for (t of typeSuggestions; track t) {
+        <option [value]="t"></option>
+      }
+    </datalist>
+    <select class="select" aria-label="Filter by land asset" (change)="setAsset($any($event.target).value)">
+      <option value="" [selected]="!assetFilter()">Any land asset</option>
+      @for (a of assets(); track a.id) {
+        <option [value]="a.id" [selected]="'' + a.id === assetFilter()">{{ assetOption(a) }}</option>
+      }
+    </select>
+    <select class="select" aria-label="Filter by acquisition case" (change)="setAcquisition($any($event.target).value)">
+      <option value="" [selected]="!acquisitionFilter()">Any acquisition</option>
+      @for (a of acquisitions(); track a.id) {
+        <option [value]="a.id" [selected]="'' + a.id === acquisitionFilter()">{{ a.caseNumber }}</option>
+      }
+    </select>
+    <select class="select" aria-label="Filter by encroachment case" (change)="setEncroachment($any($event.target).value)">
+      <option value="" [selected]="!encroachmentFilter()">Any encroachment</option>
+      @for (e of encroachments(); track e.id) {
+        <option [value]="e.id" [selected]="'' + e.id === encroachmentFilter()">{{ e.caseNumber }}</option>
+      }
+    </select>
+    <select class="select" aria-label="Filter by wayleave" (change)="setWayleave($any($event.target).value)">
+      <option value="" [selected]="!wayleaveFilter()">Any wayleave</option>
+      @for (w of wayleaves(); track w.id) {
+        <option [value]="w.id" [selected]="'' + w.id === wayleaveFilter()">{{ w.wayleaveNumber }}</option>
+      }
+    </select>
+    @if (hasFilters()) {
+      <button type="button" class="btn btn-ghost btn-sm" (click)="clearFilters()">Clear filters</button>
+    }
+  </div>
+
+  <div class="table-wrap">
+    @if (loadError()) {
+      <div class="empty">
+        <h2>The documents did not load</h2>
+        <p>{{ loadError() }}</p>
+        <button type="button" class="btn btn-primary" (click)="reload()">Try again</button>
+      </div>
+    } @else if (loading()) {
+      <div class="skeletons" aria-busy="true" aria-label="Loading documents">
+        @for (i of skeletonRows; track i) {
+          <div class="skeleton-row">
+            <span class="skel" style="width: 24%"></span>
+            <span class="skel" style="width: 16%"></span>
+            <span class="skel" style="width: 22%"></span>
+            <span class="skel" style="width: 10%"></span>
+          </div>
+        }
+      </div>
+    } @else if (!docs().length) {
+      <div class="empty">
+        <h2>{{ hasFilters() ? 'No documents match' : 'No documents yet' }}</h2>
+        <p>
+          @if (hasFilters()) { Try a different filter, or clear the filters to see every document. }
+          @else if (auth.canWrite()) { Upload the first document and link it to a land asset or a case. }
+          @else { Documents will show up here once an officer uploads them. }
+        </p>
+        @if (hasFilters()) {
+          <button type="button" class="btn btn-ghost" (click)="clearFilters()">Clear filters</button>
+        } @else if (auth.canWrite()) {
+          <button type="button" class="btn btn-primary" (click)="openUpload()">Upload document</button>
+        }
+      </div>
+    } @else if (!visible().length) {
+      <div class="empty">
+        <h2>Nothing matches</h2>
+        <p>No document matches that search.</p>
+        <button type="button" class="btn btn-ghost" (click)="query.set('')">Clear search</button>
+      </div>
+    } @else {
+      <table class="data">
+        <caption class="visually-hidden">Documents</caption>
+        <thead>
+          <tr>
+            <th scope="col"><span class="th-inner">Document</span></th>
+            <th scope="col"><span class="th-inner">Type</span></th>
+            <th scope="col"><span class="th-inner">Linked to</span></th>
+            <th scope="col"><span class="th-inner">Size</span></th>
+            <th scope="col"><span class="th-inner">Uploaded</span></th>
+            <th scope="col"><span class="th-inner"><span class="visually-hidden">Actions</span></span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of visible(); track d.id) {
+            <tr>
+              <td>
+                <span class="doc-name">{{ d.documentName || d.originalFileName }}</span>
+                <span class="muted file-name">{{ d.originalFileName }}</span>
+              </td>
+              <td><span class="chip plain">{{ labelize(d.documentType) }}</span></td>
+              <td>
+                @for (l of links(d); track l) {
+                  <span class="link-line">{{ l }}</span>
+                } @empty {
+                  <span class="muted">Not linked</span>
+                }
+              </td>
+              <td>{{ fmtBytes(d.fileSize) }}</td>
+              <td>
+                {{ fmtDateTime(d.uploadedAt) }}
+                @if (who(d)) { <span class="muted file-name">by {{ who(d) }}</span> }
+              </td>
+              <td class="actions">
+                @if (canPreview(d)) {
+                  <button
+                    type="button"
+                    class="btn-icon"
+                    (click)="preview(d)"
+                    [disabled]="busyId() === d.id"
+                    [attr.aria-label]="'Open ' + (d.documentName || d.originalFileName)"
+                    title="Open in a new tab"
+                  >
+                    <app-icon name="eye" [size]="16" />
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn-icon"
+                  (click)="download(d)"
+                  [disabled]="busyId() === d.id"
+                  [attr.aria-label]="'Download ' + (d.documentName || d.originalFileName)"
+                  title="Download"
+                >
+                  <app-icon name="download" [size]="16" />
+                </button>
+                @if (auth.canWrite()) {
+                  <button
+                    type="button"
+                    class="btn-icon danger"
+                    (click)="toDelete.set(d)"
+                    [attr.aria-label]="'Delete ' + (d.documentName || d.originalFileName)"
+                    title="Delete"
+                  >
+                    <app-icon name="trash" [size]="16" />
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="table-foot">
+        <span>{{ visible().length }} {{ visible().length === 1 ? 'document' : 'documents' }}</span>
+      </div>
+    }
+  </div>
+</div>
+
+@if (uploading()) {
+  <div class="overlay">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="up-title" (click)="$event.stopPropagation()">
+      <form class="drawer-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="drawer-head">
+          <div>
+            <h2 id="up-title">Upload document</h2>
+            <p class="sub">Fields marked * are required.</p>
+          </div>
+          <button type="button" class="btn-icon" (click)="closeUpload()" [disabled]="saving()" aria-label="Close">
+            <app-icon name="x" />
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          @if (formError()) {
+            <p class="banner" role="alert">{{ formError() }}</p>
+          }
+
+          <div
+            class="drop"
+            [class.over]="dragging()"
+            (dragover)="$event.preventDefault(); dragging.set(true)"
+            (dragleave)="dragging.set(false)"
+            (drop)="onDrop($event)"
+          >
+            <app-icon name="upload" [size]="22" />
+            @if (file(); as f) {
+              <strong>{{ f.name }}</strong>
+              <span class="muted">{{ fmtBytes(f.size) }}</span>
+            } @else {
+              <strong>Drop a file here</strong>
+              <span class="muted">PDF, JPG or PNG, up to 10 MB</span>
+            }
+            <label class="btn btn-ghost btn-sm pick">
+              {{ file() ? 'Choose a different file' : 'Choose a file' }}
+              <input type="file" class="visually-hidden" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/png,image/jpeg" (change)="onPick($event)" />
+            </label>
+          </div>
+
+          <div class="form-grid">
+            <div class="field full">
+              <label for="documentName">Document name<span class="req" aria-hidden="true">*</span></label>
+              <input id="documentName" class="input" formControlName="documentName" [class.invalid]="invalid('documentName')" />
+              @if (invalid('documentName')) { <span class="err">Enter a document name.</span> }
+            </div>
+
+            <div class="field full">
+              <label for="documentType">Document type<span class="req" aria-hidden="true">*</span></label>
+              <input
+                id="documentType"
+                class="input"
+                list="upload-types"
+                autocomplete="off"
+                formControlName="documentType"
+                [class.invalid]="invalid('documentType')"
+              />
+              <datalist id="upload-types">
+                @for (t of typeSuggestions; track t) { <option [value]="t"></option> }
+              </datalist>
+              @if (invalid('documentType')) { <span class="err">Enter a document type.</span> }
+            </div>
+
+            <div class="field full">
+              <label for="landAssetId">Land asset</label>
+              <select id="landAssetId" class="select" formControlName="landAssetId">
+                <option value="">Not linked to an asset</option>
+                @for (a of assets(); track a.id) { <option [value]="a.id">{{ assetOption(a) }}</option> }
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="landAcquisitionId">Acquisition case</label>
+              <select id="landAcquisitionId" class="select" formControlName="landAcquisitionId">
+                <option value="">None</option>
+                @for (a of acquisitions(); track a.id) { <option [value]="a.id">{{ a.caseNumber }}</option> }
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="encroachmentId">Encroachment case</label>
+              <select id="encroachmentId" class="select" formControlName="encroachmentId">
+                <option value="">None</option>
+                @for (e of encroachments(); track e.id) { <option [value]="e.id">{{ e.caseNumber }}</option> }
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="wayleaveId">Wayleave</label>
+              <select id="wayleaveId" class="select" formControlName="wayleaveId">
+                <option value="">None</option>
+                @for (w of wayleaves(); track w.id) { <option [value]="w.id">{{ w.wayleaveNumber }}</option> }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer-foot">
+          <button type="button" class="btn btn-ghost" (click)="closeUpload()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Uploading' : 'Upload document' }}
+          </button>
+        </div>
+      </form>
+    </aside>
+  </div>
+}
+
+@if (toDelete(); as doc) {
+  <div class="overlay center" (click)="toDelete.set(null)">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="del-title" (click)="$event.stopPropagation()">
+      <h2 id="del-title">Delete document?</h2>
+      <p>{{ doc.documentName || doc.originalFileName }} and its stored file will be removed. This cannot be undone.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" (click)="toDelete.set(null)" [disabled]="deleting()">Cancel</button>
+        <button type="button" class="btn btn-danger" (click)="doDelete()" [disabled]="deleting()">
+          {{ deleting() ? 'Deleting' : 'Delete document' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,149 @@
+<div class="page lsps">
+  <header class="page-head">
+    <div>
+      <h1>LSPS reports</h1>
+      <p class="sub">
+        Reports come live from the LSPS system each time you view or download them. Nothing is saved in this application.
+      </p>
+    </div>
+  </header>
+
+  @if (menuError()) {
+    <div class="banner" role="alert">{{ menuError() }}</div>
+  } @else if (menuLoading()) {
+    <div class="picker">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="pick skeleton-pick"><span class="skel"></span><span class="skel short"></span></div>
+      }
+    </div>
+  } @else {
+    <div class="picker" role="tablist" aria-label="Reports">
+      @for (r of reports(); track r.key) {
+        <button
+          type="button"
+          role="tab"
+          class="pick"
+          [class.on]="r.key === selectedKey()"
+          [attr.aria-selected]="r.key === selectedKey()"
+          (click)="choose(r.key)"
+        >
+          <strong>{{ r.title }}</strong>
+          <span>{{ hint(r.key) }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  @if (selected(); as r) {
+    <section class="panel" aria-label="Report">
+      <form class="controls" (submit)="$event.preventDefault(); view()">
+        @for (name of r.filters; track name) {
+          <div class="field grow">
+            <label [for]="'f-' + name">
+              {{ filterLabel(name) }}@if (r.requiredFilters.includes(name)) {<span class="req">*</span>}
+            </label>
+            <input
+              [id]="'f-' + name"
+              class="input"
+              [ngModel]="filters()[name] ?? ''"
+              (ngModelChange)="setFilter(name, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              maxlength="100"
+              autocomplete="off"
+            />
+          </div>
+        }
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" [disabled]="loading()">
+            <app-icon name="eye" [size]="16" /> {{ loading() ? 'Fetching...' : 'View report' }}
+          </button>
+          <button type="button" class="btn btn-ghost" (click)="download('excel')" [disabled]="busy() !== null">
+            <app-icon name="download" [size]="16" /> {{ busy() === 'excel' ? 'Preparing...' : 'Excel' }}
+          </button>
+          <button type="button" class="btn btn-ghost" (click)="download('pdf')" [disabled]="busy() !== null">
+            <app-icon name="download" [size]="16" /> {{ busy() === 'pdf' ? 'Preparing...' : 'PDF' }}
+          </button>
+        </div>
+      </form>
+
+      @if (error()) {
+        <p class="banner" role="alert">{{ error() }}</p>
+      }
+
+      @if (loading()) {
+        <div class="skeletons" aria-busy="true" aria-label="Fetching the report">
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+            <div class="skeleton-row"><span class="skel"></span><span class="skel"></span><span class="skel"></span></div>
+          }
+        </div>
+      } @else if (result(); as res) {
+        <div class="result-head">
+          <h2>{{ res.title }}</h2>
+          <p class="muted small">
+            {{ res.count }} {{ res.count === 1 ? 'record' : 'records' }}
+            @if (fetchedAt(); as t) { fetched at {{ t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }} }
+          </p>
+        </div>
+
+        @if (!res.rows.length) {
+          <div class="empty">
+            <h3>{{ res.message || 'No records found.' }}</h3>
+            <p class="muted">Nothing matches right now. Change the filter or try again later.</p>
+          </div>
+        } @else {
+          <div class="toolbar">
+            <div class="search">
+              <app-icon name="search" [size]="16" />
+              <input class="input" type="search" placeholder="Search this report" aria-label="Search this report" [value]="query()" (input)="onQuery($any($event.target).value)" />
+            </div>
+            <span class="count">{{ filteredRows().length }} of {{ res.rows.length }} shown</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr>
+                  @for (c of res.columns; track c.key) {
+                    <th [attr.aria-sort]="ariaSort(c.key)">
+                      <button type="button" class="th-inner" (click)="sortBy(c.key)">
+                        {{ c.label }} <app-icon name="sort" [size]="13" />
+                      </button>
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of pageRows(); track $index) {
+                  <tr>
+                    @for (c of res.columns; track c.key) {
+                      <td [title]="row[c.key] ?? ''">{{ row[c.key] || '-' }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (!pageRows().length) {
+              <p class="empty-inline muted">No row matches this search.</p>
+            }
+            <div class="table-foot">
+              <span>Showing {{ pageStart() }} to {{ pageEnd() }} of {{ filteredRows().length }}</span>
+              <div class="pager">
+                <button type="button" class="btn-icon" (click)="goto(page() - 1)" [disabled]="page() <= 1" aria-label="Previous page">
+                  <app-icon name="left" [size]="16" />
+                </button>
+                <span>Page {{ page() > pageCount() ? pageCount() : page() }} of {{ pageCount() }}</span>
+                <button type="button" class="btn-icon" (click)="goto(page() + 1)" [disabled]="page() >= pageCount()" aria-label="Next page">
+                  <app-icon name="right" [size]="16" />
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      } @else if (!error() && r.requiredFilters.length) {
+        <p class="muted idle">Enter the {{ filterLabel(r.requiredFilters[0]) }} and choose View report.</p>
+      }
+    </section>
+  } @else if (!menuLoading() && !menuError()) {
+    <p class="muted idle">Choose a report above to get started.</p>
+  }
+</div>

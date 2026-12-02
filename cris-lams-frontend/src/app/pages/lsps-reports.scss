@@ -1,0 +1,134 @@
+:host {
+  display: block;
+}
+.small {
+  font-size: 13px;
+}
+
+.picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.pick {
+  text-align: left;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  min-height: 92px;
+}
+.pick strong {
+  font-family: var(--font-head);
+  font-size: 17px;
+  line-height: 1.2;
+}
+.pick span {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.pick:hover {
+  border-color: var(--steel);
+  border-left-color: var(--steel);
+}
+.pick.on {
+  border-left-color: var(--amber);
+  background: #fffaf0;
+  box-shadow: 0 0 0 1px var(--amber) inset;
+}
+.skeleton-pick {
+  gap: 10px;
+  cursor: default;
+}
+.skeleton-pick .short {
+  width: 60%;
+}
+
+.panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.controls .grow {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.panel .banner {
+  margin-top: 12px;
+}
+.idle {
+  padding: 22px 4px 8px;
+}
+.result-head {
+  margin: 18px 0 10px;
+}
+.result-head h2 {
+  font-size: 22px;
+}
+.empty {
+  padding: 26px 4px;
+}
+.empty h3 {
+  font-size: 19px;
+  margin-bottom: 4px;
+}
+.empty-inline {
+  padding: 16px;
+}
+.table-wrap {
+  max-height: 70vh;
+  overflow: auto;
+}
+table.data {
+  min-width: 100%;
+  width: max-content;
+}
+table.data th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+table.data td {
+  max-width: 320px;
+  white-space: nowrap;
+}
+.skeletons {
+  padding: 16px 0 4px;
+}
+.skeleton-row {
+  display: flex;
+  gap: 5%;
+  padding: 12px 0;
+}
+
+@media (max-width: 1100px) {
+  .picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .page.lsps {
+    padding: 18px 16px 40px;
+  }
+  .picker {
+    grid-template-columns: 1fr;
+  }
+}

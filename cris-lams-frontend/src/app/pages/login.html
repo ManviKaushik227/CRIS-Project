@@ -1,0 +1,84 @@
+<div class="login">
+  <section class="hero" aria-hidden="true">
+    <div class="hero-copy">
+      <h1>Railway land records in one register</h1>
+      <p>Land assets, encroachments, vacant land, acquisitions and the documents behind them.</p>
+    </div>
+
+    <svg class="track-art" viewBox="0 0 800 560" preserveAspectRatio="xMidYMax slice" focusable="false">
+      <!-- ballast bed -->
+      <polygon points="378,214 422,214 800,560 0,560" fill="#173F66" />
+      <!-- horizon -->
+      <line x1="0" y1="214" x2="800" y2="214" stroke="#2B5D8C" stroke-width="1" />
+      <!-- sleepers -->
+      @for (s of sleepers; track $index) {
+        <line [attr.x1]="s.x1" [attr.y1]="s.y" [attr.x2]="s.x2" [attr.y2]="s.y" stroke="#0A2036" [attr.stroke-width]="s.w" stroke-linecap="round" />
+      }
+      <!-- rails -->
+      <line x1="380" y1="214" x2="80" y2="548" stroke="#C9D6E2" stroke-width="3.2" stroke-linecap="round" />
+      <line x1="420" y1="214" x2="720" y2="548" stroke="#C9D6E2" stroke-width="3.2" stroke-linecap="round" />
+      <!-- signal post -->
+      <rect x="548" y="96" width="5" height="190" fill="#8FA7BD" />
+      <rect x="534" y="62" width="33" height="62" rx="5" fill="#0A2036" stroke="#8FA7BD" stroke-width="1.5" />
+      <circle class="lamp-glow" cx="550.5" cy="80" r="14" fill="#F2A900" opacity="0.22" />
+      <circle class="lamp" cx="550.5" cy="80" r="8" fill="#F2A900" />
+      <circle cx="550.5" cy="106" r="8" fill="#16344F" />
+    </svg>
+  </section>
+
+  <section class="panel">
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <h2>Sign in</h2>
+      <p class="lede">Use the username and password your administrator gave you.</p>
+
+      @if (expired) {
+        <p class="note" role="status">Your session ended. Sign in again to continue.</p>
+      }
+      @if (error()) {
+        <p class="banner" role="alert">{{ error() }}</p>
+      }
+
+      <div class="field">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          class="input"
+          formControlName="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          [class.invalid]="form.controls.username.touched && form.controls.username.invalid"
+        />
+        @if (form.controls.username.touched && form.controls.username.invalid) {
+          <span class="err">Enter your username.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="pw">
+          <input
+            id="password"
+            class="input"
+            formControlName="password"
+            autocomplete="current-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            [class.invalid]="form.controls.password.touched && form.controls.password.invalid"
+          />
+          <button type="button" class="pw-toggle" (click)="showPassword.set(!showPassword())" [attr.aria-pressed]="showPassword()">
+            {{ showPassword() ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <span class="err">Enter your password.</span>
+        }
+      </div>
+
+      <button type="submit" class="btn btn-primary submit" [disabled]="busy()">
+        {{ busy() ? 'Signing in' : 'Sign in' }}
+      </button>
+
+      <p class="help">Accounts are created by an administrator. There is no self-service sign-up.</p>
+    </form>
+  </section>
+</div>
